@@ -26,6 +26,9 @@ export class SqlSelect {
   @Field(_type => RowList)
   rows: RowList;
 
+  @Field({ nullable: true })
+  totalRowCount?: string;
+
   @Field(_type => QueryExecutionStatus)
   queryExecutionStatus: QueryExecutionStatus;
 
@@ -47,6 +50,7 @@ export function fromServerPaginatedRows(
   queryString: string,
   offset: number,
   warnings?: string[],
+  totalRowCount?: string,
 ): SqlSelect {
   const base = {
     // Offset is part of _id so paginated pages don't collide on one Apollo
@@ -56,6 +60,7 @@ export function fromServerPaginatedRows(
     refName,
     queryString,
     rows: { list: [] as row.Row[] },
+    totalRowCount,
     columns: [] as column.Column[],
     queryExecutionStatus: QueryExecutionStatus.Success,
     queryExecutionMessage: executionMessage,

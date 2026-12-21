@@ -1,4 +1,5 @@
 import { BranchResolver } from "./branches/branch.resolver";
+import { ColumnResolver } from "./columns/column.resolver";
 import { CommitResolver } from "./commits/commit.resolver";
 import { DatabaseResolver } from "./databases/database.resolver";
 import { DiffStatResolver } from "./diffStats/diffStat.resolver";
@@ -23,6 +24,7 @@ import { TestResolver } from "./tests/test.resolver";
 
 const resolvers = [
   BranchResolver,
+  ColumnResolver,
   CommitResolver,
   DatabaseResolver,
   DiffStatResolver,

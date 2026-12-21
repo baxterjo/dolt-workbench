@@ -4,6 +4,7 @@ import { useContextWithError } from "@dolthub/react-hooks";
 import { Maybe } from "@dolthub/web-utils";
 import {
   ColumnForDataTableFragment,
+  DataTableQuery,
   ForeignKeysForDataTableFragment,
   RowForDataTableFragment,
   RowsForDataTableQuery,
@@ -28,7 +29,14 @@ import {
   TableParams,
 } from "@lib/params";
 import { useRouter } from "next/router";
-import { ReactNode, useCallback, useEffect, useMemo, useState } from "react";
+import {
+  ReactNode,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { generateEmptyRow } from "./utils";
 
 type DataTableParams = TableParams & {
@@ -44,11 +52,12 @@ export type DataTableContextType = {
   loadMore: () => Promise<void>;
   loadMoreWorkingDiff: () => Promise<void>;
   rows?: RowForDataTableFragment[];
+  totalRowCount?: Maybe<string>;
   workingDiffRows?: RowForDataTableFragment[];
   hasMore: boolean;
   hasMoreWorkingDiff: boolean;
   columns?: ColumnForDataTableFragment[];
-  tableColumns?: ColumnForDataTableFragment[];
+  tableColumns?: DataTableQuery["table"]["columns"];
   foreignKeys?: ForeignKeysForDataTableFragment[];
   error?: ApolloError;
   errorWorkingDiff?: ApolloError;
@@ -85,6 +94,7 @@ function ProviderForTableName(props: TableProps) {
   // Depend on the individual param strings: router.query is a fresh object
   // every render and would make `stack` reference-unstable.
   const orderByParam = router.query.orderBy;
+  const filterParam = router.query.filter;
   const whereParam = router.query.where;
   const hideParam = router.query.hide;
   const projectionParam = router.query.projection;
@@ -103,11 +113,23 @@ function ProviderForTableName(props: TableProps) {
   const stack = useMemo(
     () => parseStackingParams(router.query, tableColumns ?? []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [orderByParam, whereParam, hideParam, projectionParam, tableColumns],
+    [
+      orderByParam,
+      whereParam,
+      filterParam,
+      hideParam,
+      projectionParam,
+      tableColumns,
+    ],
   );
+  const activeStack = useRef(stack);
+  useEffect(() => {
+    activeStack.current = stack;
+  }, [stack]);
   const hasStacking = !!(
     stack.orderBy?.length ||
     stack.where?.length ||
+    stack.filters?.length ||
     stack.excludePks?.length ||
     stack.projection?.length
   );
@@ -117,6 +139,7 @@ function ProviderForTableName(props: TableProps) {
       ...queryParams,
       orderBy: stack.orderBy,
       where: stack.where,
+      filters: stack.filters,
       excludePks: stack.excludePks,
       projection: stack.projection,
     },
@@ -138,6 +161,9 @@ function ProviderForTableName(props: TableProps) {
     variables: queryParams,
   });
 
+  const filterKey = JSON.stringify(stack.filters ?? []);
+  const [rowsFilterKey, setRowsFilterKey] = useState(filterKey);
+  const rowsMatchFilters = rowsFilterKey === filterKey;
   const [rows, setRows] = useState(
     hasStacking
       ? selectTableRowsRes.data?.selectTableRows.rows.list
@@ -174,10 +200,11 @@ function ProviderForTableName(props: TableProps) {
         selectTableRowsRes.data?.selectTableRows.rows.list);
     if (!next) return;
     setRows(next);
+    setRowsFilterKey(filterKey);
     setOffset(selectTableRowsRes.data?.selectTableRows.rows.nextOffset);
     // Stale lastOffset would falsely disable pagination after a query change.
     setLastOffset(undefined);
-  }, [selectTableRowsRes.data, rowWithDiffRes.data, hasStacking]);
+  }, [selectTableRowsRes.data, rowWithDiffRes.data, hasStacking, filterKey]);
 
   useEffect(() => {
     if (!diffOnlyRes.data) return;
@@ -186,7 +213,12 @@ function ProviderForTableName(props: TableProps) {
   }, [diffOnlyRes.data]);
 
   const loadMore = useCallback(async () => {
-    if (offset === undefined) {
+    if (
+      offset == null ||
+      !rowsMatchFilters ||
+      selectTableRowsRes.loading ||
+      activeStack.current !== stack
+    ) {
       return;
     }
     setLastOffset(offset);
@@ -199,12 +231,14 @@ function ProviderForTableName(props: TableProps) {
         ...queryParams,
         orderBy: stack.orderBy,
         where: stack.where,
+        filters: stack.filters,
         excludePks: stack.excludePks,
         projection: stack.projection,
         offset,
       },
     });
 
+    if (activeStack.current !== stack) return;
     const prevRowsLength = rows?.length ?? 0;
     const newRows = res.data.selectTableRows.rows.list;
     const newOffset = res.data.selectTableRows.rows.nextOffset;
@@ -226,6 +260,7 @@ function ProviderForTableName(props: TableProps) {
       },
     });
 
+    if (activeStack.current !== stack) return;
     // Later pages may have been appended while this one's diff loaded.
     setRows(currentRows => {
       if (currentRows) {
@@ -240,8 +275,10 @@ function ProviderForTableName(props: TableProps) {
     });
   }, [
     offset,
+    rowsMatchFilters,
     queryParams,
     selectTableRowsRes.client,
+    selectTableRowsRes.loading,
     rowWithDiffRes.client,
     rows,
     stack,
@@ -292,11 +329,16 @@ function ProviderForTableName(props: TableProps) {
       loadingWorkingDiff: tableRes.loading || diffOnlyRes.loading,
       loadMore,
       loadMoreWorkingDiff,
-      rows,
+      rows: rowsMatchFilters ? rows : undefined,
+      totalRowCount: selectTableRowsRes.data?.selectTableRows.totalRowCount,
       workingDiffRows,
       workingDiffRowsToggled,
       setWorkingDiffRowsToggled,
-      hasMore: offset !== undefined && offset !== null && offset !== lastOffset,
+      hasMore:
+        rowsMatchFilters &&
+        !selectTableRowsRes.loading &&
+        offset != null &&
+        offset !== lastOffset,
       hasMoreWorkingDiff:
         diffQueryOffset !== undefined &&
         diffQueryOffset !== null &&
@@ -337,6 +379,7 @@ function ProviderForTableName(props: TableProps) {
     workingDiffRowsToggled,
     setWorkingDiffRowsToggled,
     rows,
+    rowsMatchFilters,
     workingDiffRows,
     visibleColumns,
     tableColumns,

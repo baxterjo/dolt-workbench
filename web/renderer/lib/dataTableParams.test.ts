@@ -1,4 +1,8 @@
-import { ColumnForDataTableFragment, SortDirection } from "@gen/graphql-types";
+import {
+  ColumnForDataTableFragment,
+  ColumnFilterMode,
+  SortDirection,
+} from "@gen/graphql-types";
 import {
   appendExcludePk,
   appendWhere,
@@ -34,6 +38,60 @@ describe("parseStackingParams", () => {
       excludePks: undefined,
       projection: undefined,
     });
+  });
+
+  it("round-trips column filters with punctuation and ignores invalid entries", () => {
+    const filters = [
+      { column: "first.name", mode: ColumnFilterMode.Equals, value: "" },
+      {
+        column: "cost",
+        mode: ColumnFilterMode.Between,
+        value: "-2.5",
+        upperBound: "5",
+      },
+      {
+        column: "doc",
+        mode: ColumnFilterMode.PathEquals,
+        value: '"true"',
+        path: "customer.active",
+      },
+      {
+        column: "notes",
+        mode: ColumnFilterMode.Contains,
+        value: "25%_?/#&. ☕",
+      },
+    ];
+    const query = stackingParamsToQuery({ filters });
+    expect(
+      parseStackingParams(
+        {
+          filter: [
+            ...(query.filter ?? []),
+            "broken",
+            '["notes","Unknown","x"]',
+          ],
+        },
+        [],
+      ).filters,
+    ).toEqual(filters);
+  });
+
+  it("reads named filter operands and rejects malformed saved operands", () => {
+    const filter = {
+      column: "doc",
+      mode: ColumnFilterMode.PathEquals,
+      value: "true",
+      path: "customer.active",
+    };
+    const query = {
+      filter: [
+        JSON.stringify(["doc", "PathEquals", "true", { path: filter.path }]),
+        JSON.stringify(["doc", "PathEquals", "true", { upperBound: "1" }]),
+        JSON.stringify(["doc", "PathEquals", "true", { path: 42 }]),
+        JSON.stringify(["doc", "Equals", "true", { unknown: "x" }]),
+      ],
+    };
+    expect(parseStackingParams(query, []).filters).toEqual([filter]);
   });
 
   it("decodes orderBy with single value", () => {

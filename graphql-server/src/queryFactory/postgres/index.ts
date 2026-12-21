@@ -20,9 +20,8 @@ import { buildDropColumn } from "../build/buildDropColumn";
 import { buildDropTable } from "../build/buildDropTable";
 import { buildInsertRow } from "../build/buildInsertRow";
 import { postgresSchemaDefinitionSql } from "../build/buildSchemaDefinition";
-import { buildSelectTableRows } from "../build/buildSelectTableRows";
+import { selectTableRowsPage } from "../build/buildSelectTableRows";
 import { buildUpdateRow } from "../build/buildUpdateRow";
-import { ROW_LIMIT } from "../../utils";
 import {
   DDL_EXECUTION_MESSAGE,
   mutationExecutionMessage,
@@ -297,6 +296,7 @@ export class PostgresQueryFactory
   async selectTableRows(
     args: t.SelectTableRowsArgs,
   ): Promise<t.SqlSelectResult> {
+    const filters = await this.resolveFilters(args);
     return this.queryQR(
       async qr => {
         const schemaName = await getSchema(qr, args);
@@ -304,21 +304,7 @@ export class PostgresQueryFactory
           tableName: args.tableName,
           schemaName,
         });
-        const built = buildSelectTableRows(qr.manager, target, {
-          orderBy: args.orderBy,
-          where: args.where,
-          excludePks: args.excludePks,
-          projection: args.projection,
-          offset: args.offset,
-          limit: ROW_LIMIT + 1,
-        });
-        const rows = await built.execute();
-        return {
-          rows,
-          isMutation: false,
-          executionMessage: "",
-          queryString: built.displaySql,
-        };
+        return selectTableRowsPage(qr.manager, target, { ...args, filters });
       },
       args.databaseName,
       args.refName,

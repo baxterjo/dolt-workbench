@@ -28,7 +28,7 @@ export default function MakeNullButton(props: Props): JSX.Element | null {
   const { params, tableColumns } = useDataTableContext();
   const { tableName, schemaName, databaseName } = params;
   const refName = props.refName ?? params.refName;
-  const { reset: resetStack } = useDataTableStack();
+  const { resetAfterRowChange } = useDataTableStack();
   const client = useApolloClient();
   const { mutateFn: updateRow } = useMutation({ hook: useUpdateRowMutation });
   const notNullConstraint = !!props.currCol.constraints?.some(
@@ -48,7 +48,7 @@ export default function MakeNullButton(props: Props): JSX.Element | null {
     if (res.success && res.data?.updateRow) {
       setExecutedQuery(res.data.updateRow.queryString, { isMutation: true });
       setExecutionMessage(res.data.updateRow.executionMessage);
-      resetStack();
+      resetAfterRowChange();
       client
         .refetchQueries(refetchUpdateDatabaseQueriesCacheEvict)
         .catch(console.error);

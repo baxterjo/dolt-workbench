@@ -1,6 +1,7 @@
 import ChangeColumnStatusButton from "@components/CellButtons/ChangeColumnStatusButton";
 import DropColumnButton from "@components/CellButtons/DropColumnButton";
 import HideColumnButton from "@components/CellButtons/HideColumnButton";
+import ColumnFilter from "./ColumnFilter";
 import SortButton from "@components/CellButtons/SortButton";
 import { useDataTableContext } from "@contexts/dataTable";
 import { CellDropdown } from "@dolthub/react-components";
@@ -33,9 +34,13 @@ export default function HeadCell({
   setColumnStatus,
   idx,
 }: Props) {
-  const { tableShape } = useDataTableContext();
+  const { tableShape, tableColumns, workingDiffRowsToggled } =
+    useDataTableContext();
   const [showDropdown, setShowDropdown] = useState(false);
   const showCollapseCellButton = isLongContentType(col.type, col.name);
+  const operators = tableColumns?.find(
+    c => c.name === col.name,
+  )?.filterOperators;
   const dataCy = `${isMobile ? "mobile" : "desktop"}-db-data-table-column-${col.name}`;
   const dataCyDropDown = `${dataCy}-dropdown`;
   const dataCyDropDownSortButton = `${dataCyDropDown}-sort`;
@@ -44,6 +49,8 @@ export default function HeadCell({
     <th
       className={cx(css.cell, {
         [css.active]: showDropdown,
+        [css.tableHeader]: tableShape,
+        [css.firstTableHeader]: tableShape && idx === 0,
       })}
       data-cy={dataCy}
     >
@@ -53,9 +60,17 @@ export default function HeadCell({
         <CellDropdown
           showDropdown={showDropdown}
           setShowDropdown={setShowDropdown}
-          buttonClassName={css.menu}
+          buttonClassName={cx(css.menu, { [css.headerMenu]: tableShape })}
+          dropdownClassName={tableShape ? css.headerDropdown : undefined}
           data-cy={dataCyDropDown}
         >
+          {tableShape && !workingDiffRowsToggled && !!operators?.length && (
+            <ColumnFilter
+              column={col.name}
+              operators={operators}
+              onClose={() => setShowDropdown(false)}
+            />
+          )}
           <SortButton dir="ASC" col={col} dataCy={dataCyDropDownSortButton} />
           <SortButton dir="DESC" col={col} dataCy={dataCyDropDownSortButton} />
           <SortButton col={col} dataCy={dataCyDropDownSortButton} />

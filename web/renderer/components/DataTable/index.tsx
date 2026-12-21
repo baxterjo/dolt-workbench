@@ -14,6 +14,7 @@ import DataTableLayout from "@layouts/DataTableLayout";
 import { ApolloErrorType } from "@lib/errors/types";
 import { TableParams } from "@lib/params";
 import { ReactNode } from "react";
+import ActiveColumnFilters from "./ActiveColumnFilters";
 import AddRowsButton from "./AddRowsButton";
 import ReadOnlyNotice from "./ReadOnlyNotice";
 import ShowAllColumns from "./ShowAllColumns";
@@ -88,6 +89,7 @@ function WithContext() {
     loadMoreWorkingDiff,
     rows,
     workingDiffRows,
+    totalRowCount,
     columns,
     error,
     errorWorkingDiff,
@@ -110,6 +112,19 @@ function WithContext() {
 
   return (
     <Inner
+      message={
+        !workingDiffRowsToggled && (
+          <>
+            {totalRowCount != null && (
+              <p className={css.resultCount} role="status">
+                {BigInt(totalRowCount).toLocaleString()}{" "}
+                {totalRowCount === "1" ? "row" : "rows"}
+              </p>
+            )}
+            <ActiveColumnFilters />
+          </>
+        )
+      }
       editability={getCellEditability(
         params.tableName,
         canWriteToDB,

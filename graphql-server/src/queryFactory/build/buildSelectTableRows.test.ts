@@ -1,4 +1,10 @@
 import { DataSource, EntityManager } from "typeorm";
+import { ColumnFilterMode } from "../../sqlSelects/selectTableRows.enums";
+import {
+  filterContext,
+  filterOperators,
+  resolveColumnFilters,
+} from "./columnFilterOperations";
 import { buildSelectTableRows } from "./buildSelectTableRows";
 
 const mysqlEm = new EntityManager(
@@ -9,6 +15,124 @@ const pgEm = new EntityManager(
 );
 
 describe("buildSelectTableRows", () => {
+  it.each([
+    {
+      dialect: "mysql",
+      em: mysqlEm,
+      text: "CHAR",
+      column: "`name`",
+      param: "?",
+    },
+    {
+      dialect: "postgres",
+      em: pgEm,
+      text: "TEXT",
+      column: '"name"',
+      param: "$3",
+    },
+  ])(
+    "combines column filters with existing conditions before paginating on $dialect",
+    ({ em, text, column, param }) => {
+      const result = buildSelectTableRows(em, "users", {
+        where: [{ column: "tenant", value: "3" }],
+        filters: resolveColumnFilters(
+          [
+            { column: "id", mode: ColumnFilterMode.Equals, value: "12" },
+            { column: "name", mode: ColumnFilterMode.Contains, value: "50%_!" },
+          ],
+          [
+            { name: "id", type: "int" },
+            { name: "name", type: "varchar" },
+          ],
+          em.connection.options.type,
+          false,
+        ),
+        limit: 10,
+        offset: 20,
+      });
+      expect(result.sql).toContain(
+        `AND CAST(${column} AS ${text}) LIKE ${param} ESCAPE '!' LIMIT 10 OFFSET 20`,
+      );
+      expect(result.params).toEqual(["3", "12", "%50!%!_!!%"]);
+    },
+  );
+
+  it.each([
+    {
+      em: mysqlEm,
+      params: ['$."customer"."active"', '"true"'],
+      expression: "JSON_EXTRACT",
+    },
+    {
+      em: pgEm,
+      params: ["customer", "active", '"true"'],
+      expression: "AS jsonb",
+    },
+  ])(
+    "binds JSON path operands and typed values using $expression",
+    ({ em, params, expression }) => {
+      const result = buildSelectTableRows(em, "items", {
+        limit: 51,
+        filters: resolveColumnFilters(
+          [
+            {
+              column: "doc",
+              mode: ColumnFilterMode.PathEquals,
+              path: "customer.active",
+              value: '"true"',
+            },
+          ],
+          [{ name: "doc", type: "json" }],
+          em.connection.options.type,
+          false,
+        ),
+      });
+      expect(result.sql).toContain(expression);
+      expect(result.params).toEqual(params);
+    },
+  );
+
+  it.each([
+    [
+      "json",
+      [
+        ColumnFilterMode.Contains,
+        ColumnFilterMode.HasKey,
+        ColumnFilterMode.PathEquals,
+      ],
+    ],
+    [
+      "jsonb",
+      [
+        ColumnFilterMode.Equals,
+        ColumnFilterMode.Contains,
+        ColumnFilterMode.HasKey,
+        ColumnFilterMode.PathEquals,
+      ],
+    ],
+    ["jsonb[]", [ColumnFilterMode.Equals, ColumnFilterMode.Contains]],
+    ["xml", [ColumnFilterMode.Contains]],
+    ["text", [ColumnFilterMode.Equals, ColumnFilterMode.Contains]],
+  ] as const)(
+    "offers and accepts the same operations for PostgreSQL %s",
+    (type, supported) => {
+      const context = filterContext("postgres", false, type);
+      expect(filterOperators(context).map(op => op.mode)).toEqual(supported);
+      for (const mode of Object.values(ColumnFilterMode)) {
+        const resolve = () =>
+          resolveColumnFilters(
+            [{ column: "col", mode, value: "1" }],
+            [{ name: "col", type }],
+            "postgres",
+            false,
+          );
+        if (supported.some(entry => entry === mode))
+          expect(resolve).not.toThrow();
+        else expect(resolve).toThrow(/unavailable/);
+      }
+    },
+  );
+
   describe("mysql", () => {
     it("emits SELECT * with limit when no other args", () => {
       const out = buildSelectTableRows(mysqlEm, "users", { limit: 51 });

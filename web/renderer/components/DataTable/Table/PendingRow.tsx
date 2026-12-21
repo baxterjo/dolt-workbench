@@ -27,7 +27,7 @@ export default function PendingRow(props: Props) {
   const { setExecutedQuery, setExecutionError, setExecutionMessage } =
     useSqlEditorContext();
   const client = useApolloClient();
-  const { reset: resetStack } = useDataTableStack();
+  const { resetAfterRowChange } = useDataTableStack();
   const { mutateFn: insertRow } = useMutation({ hook: useInsertRowMutation });
 
   const { tableName, schemaName, databaseName, refName } = params;
@@ -53,7 +53,7 @@ export default function PendingRow(props: Props) {
     if (res.success && res.data?.insertRow) {
       setExecutedQuery(res.data.insertRow.queryString, { isMutation: true });
       setExecutionMessage(res.data.insertRow.executionMessage);
-      resetStack();
+      resetAfterRowChange();
       client
         .refetchQueries(refetchUpdateDatabaseQueriesCacheEvict)
         .catch(console.error);

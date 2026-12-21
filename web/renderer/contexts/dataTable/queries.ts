@@ -10,6 +10,19 @@ export const DATA_TABLE_QUERY = gql`
       notNull
     }
   }
+  fragment ColumnFilterOperator on FilterOperator {
+    mode
+    label
+    fields {
+      operand
+      kind
+      placeholder
+      required
+      minimumOperand
+      label
+    }
+    operandSeparator
+  }
   fragment ForeignKeyColumnForDataTable on ForeignKeyColumn {
     referencedColumnName
     referrerColumnIndex
@@ -37,6 +50,9 @@ export const DATA_TABLE_QUERY = gql`
       _id
       columns {
         ...ColumnForDataTable
+        filterOperators {
+          ...ColumnFilterOperator
+        }
       }
       foreignKeys {
         ...ForeignKeysForDataTable
@@ -92,6 +108,7 @@ export const SELECT_TABLE_ROWS_FOR_DATA_TABLE = gql`
     $schemaName: String
     $orderBy: [OrderByClause!]
     $where: [ColumnValueInput!]
+    $filters: [ColumnFilterInput!]
     $excludePks: [PkRow!]
     $projection: [String!]
     $offset: Int
@@ -103,12 +120,14 @@ export const SELECT_TABLE_ROWS_FOR_DATA_TABLE = gql`
       schemaName: $schemaName
       orderBy: $orderBy
       where: $where
+      filters: $filters
       excludePks: $excludePks
       projection: $projection
       offset: $offset
     ) {
       _id
       queryString
+      totalRowCount
       rows {
         ...RowListRows
       }

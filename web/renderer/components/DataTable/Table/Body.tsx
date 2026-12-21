@@ -41,6 +41,11 @@ export default function Body(props: Props) {
     [props.columns, columns],
   );
 
+  const keyIndexes = useMemo(
+    () => cols.flatMap((col, index) => (col.isPrimaryKey ? [index] : [])),
+    [cols],
+  );
+
   return (
     <tbody
       data-cy={`${
@@ -50,9 +55,15 @@ export default function Body(props: Props) {
       {pendingRow && <PendingRow {...props} columns={cols} row={pendingRow} />}
       {props.rows.map((r, ridx) => (
         <Row
-          // Rows only append, so the index is a stable identity.
+          // Keep an open editor attached to its row when filtered results change.
           // eslint-disable-next-line react/no-array-index-key
-          key={ridx}
+          key={
+            canEdit
+              ? JSON.stringify(
+                  keyIndexes.map(i => r.columnValues[i]?.displayValue),
+                )
+              : ridx
+          }
           columns={cols}
           canEdit={canEdit}
           row={r}

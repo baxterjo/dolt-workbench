@@ -11,7 +11,7 @@ import { ConnectionProvider } from "../connections/connection.provider";
 import { ColumnValueInput } from "../rows/rowMutation.resolver";
 import { TableMaybeSchemaArgs } from "../utils/commonTypes";
 import { SqlSelect, fromServerPaginatedRows } from "./sqlSelect.model";
-import { SortDirection } from "./selectTableRows.enums";
+import { ColumnFilterMode, SortDirection } from "./selectTableRows.enums";
 
 @InputType()
 export class OrderByClause {
@@ -20,6 +20,24 @@ export class OrderByClause {
 
   @Field(_type => SortDirection)
   direction: SortDirection;
+}
+
+@InputType()
+export class ColumnFilterInput {
+  @Field()
+  column: string;
+
+  @Field(_type => ColumnFilterMode)
+  mode: ColumnFilterMode;
+
+  @Field()
+  value: string;
+
+  @Field({ nullable: true })
+  upperBound?: string;
+
+  @Field({ nullable: true })
+  path?: string;
 }
 
 @InputType()
@@ -35,6 +53,9 @@ export class SelectTableRowsArgs extends TableMaybeSchemaArgs {
 
   @Field(_type => [ColumnValueInput], { nullable: true })
   where?: ColumnValueInput[];
+
+  @Field(_type => [ColumnFilterInput], { nullable: true })
+  filters?: ColumnFilterInput[];
 
   @Field(_type => [PkRow], { nullable: true })
   excludePks?: PkRow[];
@@ -63,6 +84,7 @@ export class SelectTableRowsResolver {
       res.queryString ?? "",
       offset,
       res.warnings,
+      res.totalRowCount,
     );
   }
 }

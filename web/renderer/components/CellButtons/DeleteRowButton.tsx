@@ -28,7 +28,7 @@ export default function DeleteRowButton(props: Props): JSX.Element | null {
   const { tableName, schemaName, databaseName } = params;
   const refName = props.refName ?? params.refName;
   const client = useApolloClient();
-  const { reset: resetStack } = useDataTableStack();
+  const { resetAfterRowChange } = useDataTableStack();
   const { mutateFn: deleteRow } = useMutation({
     hook: useDeleteRowMutation,
   });
@@ -43,7 +43,7 @@ export default function DeleteRowButton(props: Props): JSX.Element | null {
     if (res.success && res.data?.deleteRow) {
       setExecutedQuery(res.data.deleteRow.queryString, { isMutation: true });
       setExecutionMessage(res.data.deleteRow.executionMessage);
-      resetStack();
+      resetAfterRowChange();
       client
         .refetchQueries(refetchUpdateDatabaseQueriesCacheEvict)
         .catch(console.error);

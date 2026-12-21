@@ -1,6 +1,9 @@
 import {
   ColumnForDataTableFragment,
   ColumnValueInput,
+  ColumnFilterInput,
+  ColumnFilterMode,
+  FilterOperand,
   OrderByClause,
   PkRow,
   SortDirection,
@@ -11,6 +14,7 @@ import { ParsedUrlQuery } from "querystring";
 export type StackingParams = {
   orderBy?: OrderByClause[];
   where?: ColumnValueInput[];
+  filters?: ColumnFilterInput[];
   excludePks?: PkRow[];
   projection?: string[];
 };
@@ -18,6 +22,7 @@ export type StackingParams = {
 const KEYS = {
   orderBy: "orderBy",
   where: "where",
+  filter: "filter",
   hide: "hide",
   projection: "projection",
 } as const;
@@ -68,6 +73,66 @@ function encodeWhere(w: ColumnValueInput): string {
   return `${w.column}.${encodeURIComponent(w.value ?? "")}`;
 }
 
+// Existing links encode these operators' second operand by position.
+const legacyOperand: Partial<Record<ColumnFilterMode, FilterOperand>> = {
+  [ColumnFilterMode.Between]: FilterOperand.UpperBound,
+  [ColumnFilterMode.PathEquals]: FilterOperand.Path,
+};
+
+function encodeFilter({
+  column,
+  mode,
+  value,
+  ...operands
+}: ColumnFilterInput): string {
+  const tuple = [column, mode, value];
+  const legacy = legacyOperand[mode];
+  const entries = Object.entries(operands).filter(([, v]) => v != null);
+  if (!entries.length) return JSON.stringify(tuple);
+  if (entries.length === 1 && entries[0][0] === legacy)
+    return JSON.stringify([...tuple, entries[0][1]]);
+  return JSON.stringify([...tuple, Object.fromEntries(entries)]);
+}
+
+function decodeFilter(raw: string): ColumnFilterInput | undefined {
+  try {
+    const parts: unknown = JSON.parse(raw);
+    if (!Array.isArray(parts)) return undefined;
+    const [column, mode, value, operand] = parts;
+    if (
+      typeof column !== "string" ||
+      typeof value !== "string" ||
+      !Object.values(ColumnFilterMode).includes(mode)
+    )
+      return undefined;
+    const filter: ColumnFilterInput = { column, mode, value };
+    const legacy = legacyOperand[filter.mode];
+    if (parts.length === 3) return legacy ? undefined : filter;
+    if (parts.length !== 4) return undefined;
+    if (typeof operand === "string" && legacy && operand)
+      return { ...filter, [legacy]: operand };
+    if (!operand || typeof operand !== "object" || Array.isArray(operand))
+      return undefined;
+    const keys = Object.keys(operand);
+    const extraOperands = Object.values(FilterOperand).filter(
+      key => key !== FilterOperand.Value,
+    );
+    if (
+      !keys.length ||
+      !keys.every(key => extraOperands.some(known => known === key))
+    )
+      return undefined;
+    for (const key of extraOperands) {
+      if (!(key in operand)) continue;
+      if (typeof operand[key] !== "string") return undefined;
+      filter[key] = operand[key];
+    }
+    return legacy && !filter[legacy] ? undefined : filter;
+  } catch {
+    return undefined;
+  }
+}
+
 function decodeHide(
   s: string,
   pkColumns: ColumnForDataTableFragment[],
@@ -108,6 +173,11 @@ export function parseStackingParams(
         .map(s => decodeWhere(s, typeOf))
         .filter((w): w is ColumnValueInput => w !== undefined),
     ),
+    filters: dropEmpty(
+      toList(query[KEYS.filter])
+        .map(decodeFilter)
+        .filter((f): f is ColumnFilterInput => !!f),
+    ),
     excludePks: dropEmpty(
       toList(query[KEYS.hide])
         .map(s => decodeHide(s, pkColumns))
@@ -126,6 +196,9 @@ export function stackingParamsToQuery(
       : undefined,
     [KEYS.where]: stack.where?.length
       ? stack.where.map(encodeWhere)
+      : undefined,
+    [KEYS.filter]: stack.filters?.length
+      ? stack.filters.map(encodeFilter)
       : undefined,
     [KEYS.hide]: stack.excludePks?.length
       ? stack.excludePks.map(encodeHide)

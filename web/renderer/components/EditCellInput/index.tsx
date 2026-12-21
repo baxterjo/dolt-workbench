@@ -38,7 +38,7 @@ export default function EditCellInput(props: Props) {
   const { params, columns } = useDataTableContext();
   const { tableName, schemaName, databaseName } = params;
   const refName = props.refName ?? params.refName;
-  const { reset: resetStack } = useDataTableStack();
+  const { resetAfterRowChange } = useDataTableStack();
   const client = useApolloClient();
   const { mutateFn: updateRow, loading } = useMutation({
     hook: useUpdateRowMutation,
@@ -73,7 +73,7 @@ export default function EditCellInput(props: Props) {
     if (res.success && res.data?.updateRow) {
       setExecutedQuery(res.data.updateRow.queryString, { isMutation: true });
       setExecutionMessage(res.data.updateRow.executionMessage);
-      resetStack();
+      resetAfterRowChange();
       client
         .refetchQueries(refetchUpdateDatabaseQueriesCacheEvict)
         .catch(console.error);

@@ -15,7 +15,9 @@ export type Scalars = {
   Boolean: { input: boolean; output: boolean; }
   Int: { input: number; output: number; }
   Float: { input: number; output: number; }
+  /** `Date` type as integer. Type represents date and time as number of milliseconds from start of UNIX epoch. */
   Timestamp: { input: any; output: any; }
+  /** The `Upload` scalar type represents a file upload. */
   Upload: { input: any; output: any; }
 };
 
@@ -63,11 +65,30 @@ export type ColConstraint = {
 export type Column = {
   __typename?: 'Column';
   constraints?: Maybe<Array<ColConstraint>>;
+  filterOperators: Array<FilterOperator>;
   isPrimaryKey: Scalars['Boolean']['output'];
   name: Scalars['String']['output'];
   sourceTable?: Maybe<Scalars['String']['output']>;
   type: Scalars['String']['output'];
 };
+
+export type ColumnFilterInput = {
+  column: Scalars['String']['input'];
+  mode: ColumnFilterMode;
+  path?: InputMaybe<Scalars['String']['input']>;
+  upperBound?: InputMaybe<Scalars['String']['input']>;
+  value: Scalars['String']['input'];
+};
+
+export enum ColumnFilterMode {
+  After = 'After',
+  Before = 'Before',
+  Between = 'Between',
+  Contains = 'Contains',
+  Equals = 'Equals',
+  HasKey = 'HasKey',
+  PathEquals = 'PathEquals'
+}
 
 export type ColumnValue = {
   __typename?: 'ColumnValue';
@@ -207,6 +228,38 @@ export enum FileType {
   Psv = 'Psv',
   Tsv = 'Tsv'
 }
+
+export type FilterField = {
+  __typename?: 'FilterField';
+  kind: FilterInputKind;
+  label?: Maybe<Scalars['String']['output']>;
+  minimumOperand?: Maybe<FilterOperand>;
+  operand: FilterOperand;
+  placeholder: Scalars['String']['output'];
+  required: Scalars['Boolean']['output'];
+};
+
+export enum FilterInputKind {
+  Date = 'Date',
+  Json = 'Json',
+  JsonPath = 'JsonPath',
+  Number = 'Number',
+  Text = 'Text'
+}
+
+export enum FilterOperand {
+  Path = 'path',
+  UpperBound = 'upperBound',
+  Value = 'value'
+}
+
+export type FilterOperator = {
+  __typename?: 'FilterOperator';
+  fields: Array<FilterField>;
+  label: Scalars['String']['output'];
+  mode: ColumnFilterMode;
+  operandSeparator?: Maybe<Scalars['String']['output']>;
+};
 
 export type ForeignKey = {
   __typename?: 'ForeignKey';
@@ -891,6 +944,7 @@ export type QuerySchemasArgs = {
 export type QuerySelectTableRowsArgs = {
   databaseName: Scalars['String']['input'];
   excludePks?: InputMaybe<Array<PkRow>>;
+  filters?: InputMaybe<Array<ColumnFilterInput>>;
   offset?: InputMaybe<Scalars['Int']['input']>;
   orderBy?: InputMaybe<Array<OrderByClause>>;
   projection?: InputMaybe<Array<Scalars['String']['input']>>;
@@ -1089,6 +1143,7 @@ export type SqlSelect = {
   queryString: Scalars['String']['output'];
   refName: Scalars['String']['output'];
   rows: RowList;
+  totalRowCount?: Maybe<Scalars['String']['output']>;
   warnings?: Maybe<Array<Scalars['String']['output']>>;
 };
 
@@ -1985,6 +2040,8 @@ export type DoltDatabaseDetailsQuery = { __typename?: 'Query', doltDatabaseDetai
 
 export type ColumnForDataTableFragment = { __typename?: 'Column', name: string, isPrimaryKey: boolean, type: string, sourceTable?: string | null, constraints?: Array<{ __typename?: 'ColConstraint', notNull: boolean }> | null };
 
+export type ColumnFilterOperatorFragment = { __typename?: 'FilterOperator', mode: ColumnFilterMode, label: string, operandSeparator?: string | null, fields: Array<{ __typename?: 'FilterField', operand: FilterOperand, kind: FilterInputKind, placeholder: string, required: boolean, minimumOperand?: FilterOperand | null, label?: string | null }> };
+
 export type ForeignKeyColumnForDataTableFragment = { __typename?: 'ForeignKeyColumn', referencedColumnName: string, referrerColumnIndex: number };
 
 export type ForeignKeysForDataTableFragment = { __typename?: 'ForeignKey', tableName: string, columnName: string, referencedTableName: string, foreignKeyColumn: Array<{ __typename?: 'ForeignKeyColumn', referencedColumnName: string, referrerColumnIndex: number }> };
@@ -1997,7 +2054,7 @@ export type DataTableQueryVariables = Exact<{
 }>;
 
 
-export type DataTableQuery = { __typename?: 'Query', table: { __typename?: 'Table', _id: string, columns: Array<{ __typename?: 'Column', name: string, isPrimaryKey: boolean, type: string, sourceTable?: string | null, constraints?: Array<{ __typename?: 'ColConstraint', notNull: boolean }> | null }>, foreignKeys: Array<{ __typename?: 'ForeignKey', tableName: string, columnName: string, referencedTableName: string, foreignKeyColumn: Array<{ __typename?: 'ForeignKeyColumn', referencedColumnName: string, referrerColumnIndex: number }> }> } };
+export type DataTableQuery = { __typename?: 'Query', table: { __typename?: 'Table', _id: string, columns: Array<{ __typename?: 'Column', name: string, isPrimaryKey: boolean, type: string, sourceTable?: string | null, filterOperators: Array<{ __typename?: 'FilterOperator', mode: ColumnFilterMode, label: string, operandSeparator?: string | null, fields: Array<{ __typename?: 'FilterField', operand: FilterOperand, kind: FilterInputKind, placeholder: string, required: boolean, minimumOperand?: FilterOperand | null, label?: string | null }> }>, constraints?: Array<{ __typename?: 'ColConstraint', notNull: boolean }> | null }>, foreignKeys: Array<{ __typename?: 'ForeignKey', tableName: string, columnName: string, referencedTableName: string, foreignKeyColumn: Array<{ __typename?: 'ForeignKeyColumn', referencedColumnName: string, referrerColumnIndex: number }> }> } };
 
 export type RowForDataTableFragment = { __typename?: 'Row', columnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }>, diff?: { __typename?: 'WorkingDiff', diffColumnNames: Array<string>, diffColumnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }> } | null };
 
@@ -2022,13 +2079,14 @@ export type SelectTableRowsForDataTableQueryVariables = Exact<{
   schemaName?: InputMaybe<Scalars['String']['input']>;
   orderBy?: InputMaybe<Array<OrderByClause> | OrderByClause>;
   where?: InputMaybe<Array<ColumnValueInput> | ColumnValueInput>;
+  filters?: InputMaybe<Array<ColumnFilterInput> | ColumnFilterInput>;
   excludePks?: InputMaybe<Array<PkRow> | PkRow>;
   projection?: InputMaybe<Array<Scalars['String']['input']> | Scalars['String']['input']>;
   offset?: InputMaybe<Scalars['Int']['input']>;
 }>;
 
 
-export type SelectTableRowsForDataTableQuery = { __typename?: 'Query', selectTableRows: { __typename?: 'SqlSelect', _id: string, queryString: string, rows: { __typename?: 'RowList', nextOffset?: number | null, list: Array<{ __typename?: 'Row', columnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }>, diff?: { __typename?: 'WorkingDiff', diffColumnNames: Array<string>, diffColumnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }> } | null }> } } };
+export type SelectTableRowsForDataTableQuery = { __typename?: 'Query', selectTableRows: { __typename?: 'SqlSelect', _id: string, queryString: string, totalRowCount?: string | null, rows: { __typename?: 'RowList', nextOffset?: number | null, list: Array<{ __typename?: 'Row', columnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }>, diff?: { __typename?: 'WorkingDiff', diffColumnNames: Array<string>, diffColumnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }> } | null }> } } };
 
 export type WorkingDiffRowForDataTableFragment = { __typename?: 'Row', columnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }>, diff?: { __typename?: 'WorkingDiff', diffColumnNames: Array<string>, diffColumnValues: Array<{ __typename?: 'ColumnValue', displayValue: string }> } | null };
 
@@ -2549,6 +2607,21 @@ export const ColumnForDataTableFragmentDoc = gql`
   constraints {
     notNull
   }
+}
+    `;
+export const ColumnFilterOperatorFragmentDoc = gql`
+    fragment ColumnFilterOperator on FilterOperator {
+  mode
+  label
+  fields {
+    operand
+    kind
+    placeholder
+    required
+    minimumOperand
+    label
+  }
+  operandSeparator
 }
     `;
 export const RowForDataTableFragmentDoc = gql`
@@ -5818,6 +5891,9 @@ export const DataTableQueryDocument = gql`
     _id
     columns {
       ...ColumnForDataTable
+      filterOperators {
+        ...ColumnFilterOperator
+      }
     }
     foreignKeys {
       ...ForeignKeysForDataTable
@@ -5825,6 +5901,7 @@ export const DataTableQueryDocument = gql`
   }
 }
     ${ColumnForDataTableFragmentDoc}
+${ColumnFilterOperatorFragmentDoc}
 ${ForeignKeysForDataTableFragmentDoc}`;
 
 /**
@@ -5915,7 +5992,7 @@ export type RowsForDataTableQueryLazyQueryHookResult = ReturnType<typeof useRows
 export type RowsForDataTableQuerySuspenseQueryHookResult = ReturnType<typeof useRowsForDataTableQuerySuspenseQuery>;
 export type RowsForDataTableQueryQueryResult = Apollo.QueryResult<RowsForDataTableQuery, RowsForDataTableQueryVariables>;
 export const SelectTableRowsForDataTableDocument = gql`
-    query SelectTableRowsForDataTable($databaseName: String!, $refName: String!, $tableName: String!, $schemaName: String, $orderBy: [OrderByClause!], $where: [ColumnValueInput!], $excludePks: [PkRow!], $projection: [String!], $offset: Int) {
+    query SelectTableRowsForDataTable($databaseName: String!, $refName: String!, $tableName: String!, $schemaName: String, $orderBy: [OrderByClause!], $where: [ColumnValueInput!], $filters: [ColumnFilterInput!], $excludePks: [PkRow!], $projection: [String!], $offset: Int) {
   selectTableRows(
     databaseName: $databaseName
     refName: $refName
@@ -5923,12 +6000,14 @@ export const SelectTableRowsForDataTableDocument = gql`
     schemaName: $schemaName
     orderBy: $orderBy
     where: $where
+    filters: $filters
     excludePks: $excludePks
     projection: $projection
     offset: $offset
   ) {
     _id
     queryString
+    totalRowCount
     rows {
       ...RowListRows
     }
@@ -5954,6 +6033,7 @@ export const SelectTableRowsForDataTableDocument = gql`
  *      schemaName: // value for 'schemaName'
  *      orderBy: // value for 'orderBy'
  *      where: // value for 'where'
+ *      filters: // value for 'filters'
  *      excludePks: // value for 'excludePks'
  *      projection: // value for 'projection'
  *      offset: // value for 'offset'

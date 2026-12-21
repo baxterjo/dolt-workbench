@@ -6,7 +6,6 @@ import {
 } from "@dolthub/react-components";
 import { excerpt } from "@dolthub/web-utils";
 import {
-  Column,
   ColumnForTableListFragment,
   useTableForBranchQuery,
 } from "@gen/graphql-types";
@@ -72,16 +71,16 @@ function ColumnItem({ col }: { col: ColumnForTableListFragment }) {
 
 const collateRegex = /\s+COLLATE\s+\w+/i;
 
-function getConstraints(c: Column): string {
+function getConstraints(c: ColumnForTableListFragment): string {
   return c.constraints?.some(con => con.notNull) ? " NOT NULL" : "";
 }
 
-function displayColumnType(c: Column): string {
+function displayColumnType(c: ColumnForTableListFragment): string {
   const type = c.type.toUpperCase().replace(collateRegex, "");
   return `${type}${getConstraints(c)}`;
 }
 
-function EnumType(props: { c: Column }) {
+function EnumType(props: { c: ColumnForTableListFragment }) {
   const opts = splitEnumOptions(props.c.type);
   const con = getConstraints(props.c);
   return (

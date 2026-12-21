@@ -30,7 +30,7 @@ export function convertToTableDetails(t: Table): TableDetails {
         isPrimaryKey: c.isPrimary,
         type: `${c.type}${c.length ? `(${c.length})` : ""}${
           c.unsigned ? " unsigned" : ""
-        }`,
+        }${c.isArray ? "[]" : ""}`,
         constraints: [{ notNull: !c.isNullable }],
         sourceTable: t.name,
       };

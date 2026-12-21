@@ -3,6 +3,8 @@ import { CommitDiffType } from "../diffSummaries/diffSummary.enums";
 import { DiffRowType } from "../rowDiffs/rowDiff.enums";
 import { SchemaType } from "../schemas/schema.enums";
 
+import { ColumnFilterMode } from "../sqlSelects/selectTableRows.enums";
+
 export type DBArgs = { databaseName: string };
 export type CloneArgs = DBArgs & { remoteDbPath: string };
 export type SchemaArgs = DBArgs & { schemaName: string };
@@ -65,6 +67,7 @@ export type RawRowWithDiff = {
 export type RawRows = RawRow[];
 
 export type SqlSelectResult = {
+  totalRowCount?: string;
   rows: RawRows;
   isMutation: boolean;
   executionMessage: string;
@@ -149,9 +152,18 @@ export type PkRow = {
   values: ColumnValue[];
 };
 
+export type ColumnFilter = {
+  column: string;
+  mode: ColumnFilterMode;
+  upperBound?: string;
+  path?: string;
+  value: string;
+};
+
 export type SelectTableRowsArgs = TableMaybeSchemaArgs & {
   orderBy?: OrderByClause[];
   where?: ColumnValue[];
+  filters?: ColumnFilter[];
   excludePks?: PkRow[];
   projection?: string[];
   offset?: number;

@@ -1,4 +1,4 @@
-import { Column } from "@gen/graphql-types";
+import { TableForSchemaListFragment } from "@gen/graphql-types";
 import { Node } from "reactflow";
 
 export type Position = {
@@ -8,7 +8,7 @@ export type Position = {
 
 export type NodeData = {
   tableName: string;
-  columns: Column[];
+  columns: TableForSchemaListFragment["columns"];
   sourceHandles: Set<string>;
   targetHandles: Set<string>;
 };

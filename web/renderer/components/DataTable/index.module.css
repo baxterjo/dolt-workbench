@@ -53,3 +53,15 @@
     @apply text-coral-400;
   }
 }
+
+.resultCount {
+  @apply mx-4 mb-2 text-sm text-stone-600;
+}
+
+.filters {
+  @apply mx-4 flex flex-wrap gap-2 text-sm;
+
+  button {
+    @apply inline-flex items-center gap-1 px-2 py-1 rounded border border-stone-100;
+  }
+}

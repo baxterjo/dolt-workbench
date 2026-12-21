@@ -57,6 +57,18 @@ describe("useDataTableStack", () => {
     });
   });
 
+  it("retains the current query after a row edit with a column filter active", () => {
+    jestRouter.mockImplementation(() => {
+      return {
+        query: { filter: '["name","Contains","Ada"]', orderBy: "id.asc" },
+        push: actions.push,
+      };
+    });
+    const { result } = renderHook(() => useDataTableStack());
+    act(() => result.current.resetAfterRowChange());
+    expect(actions.push).not.toHaveBeenCalled();
+  });
+
   it("does not navigate when the table view is already unfiltered", () => {
     jestRouter.mockImplementation(() => {
       return {

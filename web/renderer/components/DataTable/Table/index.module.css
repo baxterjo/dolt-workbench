@@ -248,3 +248,58 @@
     @apply w-5 h-5;
   }
 }
+
+.tableHeader > div {
+  @apply block;
+}
+
+.tableHeader .headerDropdown {
+  --header-dropdown-width: 12rem;
+
+  @apply max-w-none;
+  width: var(--header-dropdown-width);
+  @media (max-width: 767px) {
+    @apply left-0 right-auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .firstTableHeader .headerDropdown {
+    left: max(0px, 100% - var(--header-dropdown-width));
+    right: auto;
+  }
+}
+
+.headerMenu {
+  @apply block absolute right-2 top-1;
+  @screen lg {
+    @apply opacity-0;
+  }
+}
+
+.cell:hover .headerMenu,
+.cell:focus-within .headerMenu,
+.active .headerMenu {
+  @apply opacity-100;
+}
+
+.columnFilter {
+  @apply grid gap-1 pb-2 mb-1 border-b border-stone-100 font-sans text-sm font-normal;
+
+  label {
+    @apply flex items-center justify-between gap-2;
+  }
+
+  input,
+  select {
+    @apply min-w-0 w-full px-1 rounded border border-stone-300;
+  }
+
+  button {
+    @apply text-link-1 text-left;
+  }
+
+  p {
+    @apply whitespace-normal text-left;
+  }
+}
